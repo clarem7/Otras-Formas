@@ -1,0 +1,1035 @@
+---
+title: "Otras_Formas"
+author: "Clare Stephens"
+date: "2026-05-07"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+#Packages
+install.packages("readxl")
+library(ggplot2)
+install.packages("tidyverse")
+library(tidyverse)
+library(tidyr)
+library(dplyr)
+library(readxl)
+
+install.packages("segmented")
+library(segmented)
+library(purrr)
+
+```
+
+All time
+
+```{r}
+#Maternal Mortality ratio
+mmr <- read.csv(file.choose())
+
+#removing unnecessary columns
+mmr_clean <- mmr[-c(7, 8, 9, 10, 11), ]
+
+#reorganizing the data so we have one column for year and one column for MMR value
+mmr_long <- mmr_clean %>%
+  pivot_longer(
+    cols = starts_with("X"), 
+    names_to = "Year", 
+    values_to = "MMR",
+    #
+    values_transform = list(MMR = as.character)
+  ) %>%
+  # getting rid of X and YR to replace just with 2*** to mark year
+  mutate(Year = as.numeric(gsub("X([0-9]{4}).*", "\\1", Year))) %>%
+  # handling missing values if necessary
+  mutate(MMR = as.numeric(na_if(MMR, ".."))) %>%
+  # removing these missing values 
+  filter(!is.na(MMR))
+
+#renaming countries in spanish
+mmr_long$Country.Name[mmr_long$Country.Name == "Dominican Republic"] <- "República Dominicana"
+mmr_long$Country.Name[mmr_long$Country.Name == "Mexico"] <- "México"
+mmr_long$Country.Name[mmr_long$Country.Name == "Brazil"] <- "Brasil"
+
+#autmtically creating a legend with color=, and splits data with group =
+ggplot(mmr_long, aes(x = Year, y = MMR, color = Country.Name, group = Country.Name)) +
+  # 1. Add the lines and points
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  
+  # showing every year
+  scale_x_continuous(breaks = seq(min(mmr_long$Year), max(mmr_long$Year), by = 1)) +
+  
+  # rotating angle of years so they don't overlap on x axis
+  #hjust and vjust make sure text is blow and to the left of coordinate
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank() # Cleans up the background
+  ) +
+  
+  # lavelling everything
+  labs(
+    title = "Razón de Mortalidad Materna (2000-2023)",
+    x = "Año",
+    y = "Razón (Por 100.000 nacimientos vivos)",
+    color = "País"
+  )
+
+```
+
+
+```{r}
+#Adolescent Birth Rate
+
+#all programming here is functionally the same
+
+abr <- read.csv(file.choose())
+
+abr_clean <- abr[-c(7, 8, 9, 10, 11), ]
+
+abr_long <- abr_clean %>%
+  pivot_longer(
+    cols = starts_with("X"), 
+    names_to = "Year", 
+    values_to = "ABR",
+    values_transform = list(ABR = as.character)
+  ) %>%
+
+  mutate(Year = as.numeric(gsub("X([0-9]{4}).*", "\\1", Year))) %>%
+
+  mutate(ABR = as.numeric(na_if(ABR, ".."))) %>%
+ 
+  filter(!is.na(ABR))
+
+abr_long$Country.Name[abr_long$Country.Name == "Dominican Republic"] <- "República Dominicana"
+abr_long$Country.Name[abr_long$Country.Name == "Mexico"] <- "México"
+abr_long$Country.Name[abr_long$Country.Name == "Brazil"] <- "Brasil"
+
+ggplot(abr_long, aes(x = Year, y = ABR, color = Country.Name, group = Country.Name)) +
+
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  
+
+  scale_x_continuous(breaks = seq(min(abr_long$Year), max(abr_long$Year), by = 1)) +
+  
+
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank() 
+  ) +
+  
+
+  labs(
+    title = "Tasa de Natalidad Adolescente (2000-2024)",
+    x = "Año",
+    y = "Razón (Por cada 1000 mujeres 
+    entre 15 y 19 años de edad)",
+    color = "País"
+  )
+
+
+
+```
+
+
+```{r}
+#Femicides Rate
+
+fem <- read_excel(file.choose())
+
+#removing unnecessary columna
+fem_clean <- fem[, -c(5, 6, 7)]
+
+#renaming
+fem_organized <- fem_clean %>%
+  rename(
+    Country = Country__ESTANDAR,
+    Year = Years__ESTANDAR,
+    Rate = value
+  ) %>%
+ 
+  #converting year to numeric
+  mutate(Year = as.numeric(Year)) %>%
+   # arranging by year (ascending) and then country
+  arrange(Country, Year)
+
+#renaming countries in spanish
+fem_organized$Country[fem_organized$Country == "Dominican Republic"] <- "República Dominicana"
+fem_organized$Country[fem_organized$Country == "Mexico"] <- "México"
+fem_organized$Country[fem_organized$Country == "Brazil"] <- "Brasil"
+
+#finally graphing
+ggplot(fem_organized, aes(x = Year, y = Rate, color = Country, group = Country)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = seq(2005, 2024, by = 1)) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom"
+  ) +
+  labs(
+    title = "Tasa de Feminicidios",
+    x = "Año",
+    y = "Razon (por 100.000 Mujeres de 15 años o más)",
+    color = "País"
+  )
+
+```
+
+Jointpoint Analysis and Annual Percentage Change of MMR
+
+```{r}
+
+#make our own function to run joinpoint analysis and display results in table
+run_classified_joinpoint <- function(country_data, country_name) {
+  
+ #taking natural logarithm of MMR
+#lm() does best fit, solving the equation provided in the paper
+   # log response variable (unweighted, as standard errors are unavailable)
+  fit_lm <- lm(log(MMR) ~ Year, data = country_data)
+  
+#based on paper, selecting breakpoints using BIC with a MAXIMUM of 4 joinpoints
+  fit_seg <- selgmented(fit_lm, seg.Z = ~Year, Kmax = 4, type = "bic")
+  
+  #counting the breakpoints chosen
+  num_breakpoints <- fit_seg$selection.psi$npsi
+  
+  #determinig whether breakpoints exist
+  
+  if (num_breakpoints > 0) {
+#round estimated year to one decimal place
+#if a country has multiple joinpoints puts them together with collapse
+    bp_years <- paste(round(fit_seg$psi[, "Est."], 1), collapse = ", ")
+  #calculates the slope for each segment
+    slopes_log <- slope(fit_seg)$Year
+
+    #calculating annual percentage change    
+    apc  <- (exp(slopes_log[, "Est."]) - 1) * 100
+    ci_l <- (exp(slopes_log[, "CI(95%).l"]) - 1) * 100
+    ci_u <- (exp(slopes_log[, "CI(95%).u"]) - 1) * 100
+    #counts and names the segments created
+    segments <- paste0("Segment ", 1:nrow(slopes_log))
+    
+  } else {
+#including else for when there are NO breakpoints
+    bp_years <- "None"
+  #because there are no breakpoints we just use slope of linear model
+    slope_val <- coef(fit_lm)["Year"]
+    ci_lm <- confint(fit_lm)["Year", ]
+
+    #same process as if block    
+    apc  <- (exp(slope_val) - 1) * 100
+    ci_l <- (exp(ci_lm[1]) - 1) * 100
+    ci_u <- (exp(ci_lm[2]) - 1) * 100
+    segments <- "Full Period (Linear)"
+  }
+  
+  # dtermining statistical significance
+  #if 0 is not between the lower and upper bounds, it is significant
+  is_significant <- (ci_l > 0) | (ci_u < 0)
+  
+  # applying rules used by National Cancer Institute
+  trend_status <- case_when(
+    is_significant & apc > 0 ~ "RISING",
+    is_significant & apc < 0 ~ "FALLING",
+    !is_significant & apc >= -0.5 & apc <= 0.5 ~ "STABLE",
+    !is_significant & (apc < -0.5 | apc > 0.5) ~ "NON-SIGNIFICANT CHANGE"
+  )
+  
+  # compiling output 
+  output <- data.frame(
+    Country = country_name,
+    Breakpoints_Found = num_breakpoints,
+    Years_of_Breakpoints = bp_years,
+    Segment = segments,
+    APC = round(apc, 2),
+    Lower_95_CI = round(ci_l, 2),
+    Upper_95_CI = round(ci_u, 2),
+    Trend_Characterization = trend_status
+  )
+  
+  return(output)
+}
+
+# finally running the function on all 6 countries
+mmr_classified_table <- mmr_long %>%
+  #restricting to 2000-2023 timeframe (24 data points)
+  filter(Year >= 2000 & Year <= 2023) %>%
+  group_split(Country.Name) %>%
+#going through each country and running our function on it 
+#before putting it back together
+  map_dfr(~ run_classified_joinpoint(.x, unique(.x$Country.Name)))
+
+# viewing final categorized table
+View(mmr_classified_table)
+
+```
+
+
+
+Graphing joinpoint analysis
+```{r}
+
+# extracting list of names of countries
+all_countries <- sort(unique(mmr_long$Country.Name))
+
+#factor levels in order to make sure joinpoints, segments and countries have 
+#the same colour
+mmr_long$Country.Name <- factor(mmr_long$Country.Name, levels = all_countries)
+segments_df$Country.Name <- factor(segments_df$Country.Name, levels = all_countries)
+joinpoints_df$Country.Name <- factor(joinpoints_df$Country.Name, levels = all_countries)
+
+
+# 2. Function to extract segments and joinpoint coordinates for the graph
+build_plot_data <- function(df_country) {
+  country_name <- unique(df_country$Country.Name)
+  
+  
+  fit_lm <- lm(log(MMR) ~ Year, data = df_country)
+  
+  # fitting joinpoint model
+#trycatch is necessary for when a country does not have breakpoints
+  fit_seg <- tryCatch({
+    selgmented(fit_lm, seg.Z = ~Year, Kmax = 4, type = "bic")
+  }, error = function(e) fit_lm)
+  
+#checking to see if breakpoints were found or if it is basic straight line
+  # where stright line class is lm
+  is_seg <- inherits(fit_seg, "segmented")
+  #number of psis is number of breakpoints 
+  num_bps <- if(is_seg) fit_seg$selection.psi$npsi else 0
+  
+  if (num_bps > 0) {
+    #yesrs where the trend broke 
+    bps <- fit_seg$psi[, "Est."]
+    #table containing slope and confidence interval for each segment
+    slopes <- slope(fit_seg)$Year
+    
+    #x coordinates (start year, joinpoints, end year)
+    x_vals <- c(min(df_country$Year), bps, max(df_country$Year))
+    
+    # calculating y values (predicted values from the model)
+    #also plugging them back into exponential 
+    y_vals <- exp(predict(fit_seg, newdata = data.frame(Year = x_vals)))
+    
+    # making a dtaframe for the segments
+    seg_df <- data.frame(
+      Country.Name = country_name,
+      x = x_vals[1:(length(x_vals)-1)],
+      xend = x_vals[2:length(x_vals)],
+      y = y_vals[1:(length(y_vals)-1)],
+      yend = y_vals[2:length(y_vals)],
+      Significant = "No Significativa"
+    )
+    
+    #evaluating statistical significance (if CI does not cross 0)
+    for(i in 1:nrow(seg_df)) {
+      ci_l <- slopes[i, "CI(95%).l"]
+      ci_u <- slopes[i, "CI(95%).u"]
+      if (ci_l > 0 | ci_u < 0) {
+        seg_df$Significant[i] <- "Significativa"
+      }
+    }
+    
+   #create an isolated dataframe for the Joinpoint dots
+    jp_df <- data.frame(
+      Country.Name = country_name,
+      Year = bps,
+    #matching y coordinates to breakpoitns in the middle, away from 
+      MMR = y_vals[2:(length(y_vals)-1)]
+    )
+    
+  } else {
+    #if no joinpoints were found (100% linear trend across the whole period)
+    x_vals <- c(min(df_country$Year), max(df_country$Year))
+    y_vals <- exp(predict(fit_lm, newdata = data.frame(Year = x_vals)))
+    
+    seg_df <- data.frame(
+      Country.Name = country_name,
+      x = x_vals[1], xend = x_vals[2],
+      y = y_vals[1], yend = y_vals[2],
+      Significant = "No Significativa"
+    )
+    
+    ci_lm <- confint(fit_lm)["Year", ]
+    if (ci_lm[1] > 0 | ci_lm[2] < 0) {
+      seg_df$Significant[1] <- "Significativa"
+    }
+    
+    jp_df <- data.frame(Country.Name = character(0), Year = numeric(0), MMR = numeric(0))
+  }
+  
+  return(list(segments = seg_df, joinpoints = jp_df))
+}
+
+#applying function to all 6 countrues
+plot_data_list <- mmr_long %>%
+  filter(Year >= 2000 & Year <= 2023) %>%
+  group_split(Country.Name) %>%
+  map(build_plot_data)
+
+#extract elements
+segments_df <- map_dfr(plot_data_list, "segments")
+joinpoints_df <- map_dfr(plot_data_list, "joinpoints")
+
+#reording factor levels so "Significant" appears first in the legend
+segments_df$Significant <- factor(segments_df$Significant, 
+                                  levels = c("Significativa", "No Significativa"))
+
+#plotting
+
+
+ggplot() +
+
+  geom_line(data = mmr_long %>% filter(Year <= 2023),
+            aes(x = Year, y = MMR, color = Country.Name, group = Country.Name),
+            alpha = 0.3, linewidth = 0.5) +
+  geom_point(data = mmr_long %>% filter(Year <= 2023),
+             aes(x = Year, y = MMR, color = Country.Name),
+             alpha = 0.3, size = 1) +
+  
+
+  geom_segment(data = segments_df,
+               aes(x = x, xend = xend, y = y, yend = yend, 
+                   color = Country.Name, linetype = Significant),
+               linewidth = 1.3) +
+
+  geom_point(data = joinpoints_df,
+             aes(x = Year, y = MMR, fill = Country.Name),
+             shape = 21, size = 2.5, color = "black", stroke = 1) +
+  
+
+  scale_linetype_manual(values = c("Significativa" = "solid", "No Significativa" = "dashed")) +
+
+  scale_color_discrete(drop = FALSE) + 
+  scale_fill_discrete(drop = FALSE) +
+  scale_x_continuous(breaks = seq(2000, 2023, by = 2)) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom",
+    legend.box = "vertical",
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Joinpoint Analysis: RMM (2000-2023)",
+    subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Puntos: Joinpoints",
+    x = "Año",
+    y = "Razón (Por 100.000 Nacimientos Vivos)",
+    color = "País",
+    linetype = "Significancia (APC)"
+  ) +
+  guides(
+    fill = "none", 
+    color = guide_legend(order = 1),
+    linetype = guide_legend(order = 2, keywidth = 3)
+  )
+
+
+
+```
+
+
+Jointpoint Analysis and Annual Percentage Change of ABR
+
+```{r}
+
+run_classified_joinpoint <- function(country_data, country_name) {
+  
+
+  fit_lm <- lm(log(ABR) ~ Year, data = country_data)
+  
+
+  fit_seg <- selgmented(fit_lm, seg.Z = ~Year, Kmax = 4, type = "bic")
+  
+
+  num_breakpoints <- fit_seg$selection.psi$npsi
+  
+
+  if (num_breakpoints > 0) {
+    bp_years <- paste(round(fit_seg$psi[, "Est."], 1), collapse = ", ")
+    slopes_log <- slope(fit_seg)$Year
+    
+    apc  <- (exp(slopes_log[, "Est."]) - 1) * 100
+    ci_l <- (exp(slopes_log[, "CI(95%).l"]) - 1) * 100
+    ci_u <- (exp(slopes_log[, "CI(95%).u"]) - 1) * 100
+    segments <- paste0("Segment ", 1:nrow(slopes_log))
+    
+  } else {
+    bp_years <- "None"
+    slope_val <- coef(fit_lm)["Year"]
+    ci_lm <- confint(fit_lm)["Year", ]
+    
+    apc  <- (exp(slope_val) - 1) * 100
+    ci_l <- (exp(ci_lm[1]) - 1) * 100
+    ci_u <- (exp(ci_lm[2]) - 1) * 100
+    segments <- "Full Period (Linear)"
+  }
+  
+
+  is_significant <- (ci_l > 0) | (ci_u < 0)
+
+  trend_status <- case_when(
+    is_significant & apc > 0 ~ "RISING",
+    is_significant & apc < 0 ~ "FALLING",
+    !is_significant & apc >= -0.5 & apc <= 0.5 ~ "STABLE",
+    !is_significant & (apc < -0.5 | apc > 0.5) ~ "NON-SIGNIFICANT CHANGE"
+  )
+
+  output <- data.frame(
+    Country = country_name,
+    Breakpoints_Found = num_breakpoints,
+    Years_of_Breakpoints = bp_years,
+    Segment = segments,
+    APC = round(apc, 2),
+    Lower_95_CI = round(ci_l, 2),
+    Upper_95_CI = round(ci_u, 2),
+    Trend_Characterization = trend_status
+  )
+  
+  return(output)
+}
+
+
+abr_classified_table <- abr_long %>%
+
+  filter(Year >= 2000 & Year <= 2023) %>%
+  group_split(Country.Name) %>%
+  map_dfr(~ run_classified_joinpoint(.x, unique(.x$Country.Name)))
+
+
+View(abr_classified_table)
+
+```
+
+
+Graphing Joinpoint Analysis ABR
+```{r}
+
+
+abr_all_countries <- sort(unique(abr_long$Country.Name))
+
+
+abr_long$Country.Name <- factor(abr_long$Country.Name, levels = abr_all_countries)
+segments_abr$Country.Name <- factor(segments_abr$Country.Name, levels = abr_all_countries)
+joinpoints_abr$Country.Name <- factor(joinpoints_abr$Country.Name, levels = abr_all_countries)
+
+
+
+build_plot_data <- function(df_country) {
+  country_name <- unique(df_country$Country.Name)
+  
+
+  fit_lm <- lm(log(ABR) ~ Year, data = df_country)
+  
+
+  fit_seg <- tryCatch({
+    selgmented(fit_lm, seg.Z = ~Year, Kmax = 4, type = "bic")
+  }, error = function(e) fit_lm)
+  
+
+  is_seg <- inherits(fit_seg, "segmented")
+  num_bps <- if(is_seg) fit_seg$selection.psi$npsi else 0
+  
+  if (num_bps > 0) {
+    bps <- fit_seg$psi[, "Est."]
+    slopes <- slope(fit_seg)$Year
+    
+
+    x_vals <- c(min(df_country$Year), bps, max(df_country$Year))
+    
+
+    y_vals <- exp(predict(fit_seg, newdata = data.frame(Year = x_vals)))
+    
+
+    seg_df <- data.frame(
+      Country.Name = country_name,
+      x = x_vals[1:(length(x_vals)-1)],
+      xend = x_vals[2:length(x_vals)],
+      y = y_vals[1:(length(y_vals)-1)],
+      yend = y_vals[2:length(y_vals)],
+      Significant = "No Significativa"
+    )
+    
+
+    for(i in 1:nrow(seg_df)) {
+      ci_l <- slopes[i, "CI(95%).l"]
+      ci_u <- slopes[i, "CI(95%).u"]
+      if (ci_l > 0 | ci_u < 0) {
+        seg_df$Significant[i] <- "Significativa"
+      }
+    }
+    
+
+    jp_df <- data.frame(
+      Country.Name = country_name,
+      Year = bps,
+      ABR = y_vals[2:(length(y_vals)-1)]
+    )
+    
+  } else {
+
+    x_vals <- c(min(df_country$Year), max(df_country$Year))
+    y_vals <- exp(predict(fit_lm, newdata = data.frame(Year = x_vals)))
+    
+    seg_df <- data.frame(
+      Country.Name = country_name,
+      x = x_vals[1], xend = x_vals[2],
+      y = y_vals[1], yend = y_vals[2],
+      Significant = "No Significativa"
+    )
+    
+    ci_lm <- confint(fit_lm)["Year", ]
+    if (ci_lm[1] > 0 | ci_lm[2] < 0) {
+      seg_df$Significant[1] <- "Significativa"
+    }
+    
+    jp_df <- data.frame(Country.Name = character(0), Year = numeric(0), ABR = numeric(0))
+  }
+  
+  return(list(segments = seg_df, joinpoints = jp_df))
+}
+
+
+abr_plot_data_list <- abr_long %>%
+  filter(Year >= 2000 & Year <= 2023) %>%
+  group_split(Country.Name) %>%
+  map(build_plot_data)
+
+
+segments_abr <- map_dfr(abr_plot_data_list, "segments")
+joinpoints_abr <- map_dfr(abr_plot_data_list, "joinpoints")
+
+
+segments_abr$Significant <- factor(segments_abr$Significant, 
+                                  levels = c("Significativa", "No Significativa"))
+
+
+
+
+ggplot() +
+  
+  geom_line(data = abr_long %>% filter(Year <= 2023),
+            aes(x = Year, y = ABR, color = Country.Name, group = Country.Name),
+            alpha = 0.3, linewidth = 0.5) +
+  geom_point(data = abr_long %>% filter(Year <= 2023),
+             aes(x = Year, y = ABR, color = Country.Name),
+             alpha = 0.3, size = 1) +
+  
+
+  geom_segment(data = segments_abr,
+               aes(x = x, xend = xend, y = y, yend = yend, 
+                   color = Country.Name, linetype = Significant),
+               linewidth = 1.3) +
+
+  geom_point(data = joinpoints_abr,
+             aes(x = Year, y = ABR, fill = Country.Name),
+             shape = 21, size = 2.5, color = "black", stroke = 1) +
+  
+
+  scale_linetype_manual(values = c("Significativa" = "solid", "No Significativa" = "dashed")) +
+
+  scale_color_discrete(drop = FALSE) + 
+  scale_fill_discrete(drop = FALSE) +
+  scale_x_continuous(breaks = seq(2000, 2023, by = 2)) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom",
+    legend.box = "vertical",
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Joinpoint Analysis: TNA (2000-2023)",
+    subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Puntos: Joinpoints",
+    x = "Año",
+    y = "Razon (Por 1000 Mujeres)",
+    color = "Country",
+    linetype = "Significancia (APC)"
+  ) +
+  guides(
+    fill = "none",
+    color = guide_legend(order = 1),
+    linetype = guide_legend(order = 2, keywidth = 3)
+  )
+
+
+
+```
+
+
+```{r}
+
+
+
+run_classified_joinpoint_fem <- function(country_data, country_name) {
+  
+
+  n_pts <- nrow(country_data)
+  
+
+  if (n_pts >= 22) {
+    k_max <- 4
+  } else if (n_pts >= 17) {
+    k_max <- 3
+  } else if (n_pts >= 12) {
+    k_max <- 2
+  } else if (n_pts >= 7) {
+    k_max <- 1
+  } else {
+    k_max <- 0 
+  }
+
+  if (k_max == 0) {
+    country_data <- country_data[order(country_data$Year), ]
+    results_list <- list()
+    
+    for(i in 1:(n_pts - 1)) {
+      y1 <- country_data$Year[i]
+      y2 <- country_data$Year[i+1]
+      r1 <- country_data$Rate[i]
+      r2 <- country_data$Rate[i+1]
+      
+
+      apc <- ((r2 / r1)^(1 / (y2 - y1)) - 1) * 100 
+      
+      results_list[[i]] <- data.frame(
+        Country = country_name,
+        Breakpoints_Found = 0,
+        Years_of_Breakpoints = paste(y1, y2, sep="-"),
+        Segment = paste0("Punto a Punto (", y1, "-", y2, ")"),
+        APC = round(apc, 2),
+        Lower_95_CI = NA, #no Standard Error available
+        Upper_95_CI = NA, 
+        Trend_Characterization = "NO EVALUADO (N<7)"
+      )
+    }
+    return(do.call(rbind, results_list))
+  }
+  
+
+  fit_lm <- lm(log(Rate) ~ Year, data = country_data)
+  
+
+  fit_seg <- tryCatch({
+    selgmented(fit_lm, seg.Z = ~Year, Kmax = k_max, type = "bic")
+  }, error = function(e) fit_lm)
+  
+  is_seg <- inherits(fit_seg, "segmented")
+  num_breakpoints <- if(is_seg) fit_seg$selection.psi$npsi else 0
+  
+  if (num_breakpoints > 0) {
+    bp_years <- paste(round(fit_seg$psi[, "Est."], 1), collapse = ", ")
+    slopes_log <- slope(fit_seg)$Year
+    
+    apc  <- (exp(slopes_log[, "Est."]) - 1) * 100
+    ci_l <- (exp(slopes_log[, "CI(95%).l"]) - 1) * 100
+    ci_u <- (exp(slopes_log[, "CI(95%).u"]) - 1) * 100
+    segments <- paste0("Segment ", 1:nrow(slopes_log))
+    
+  } else {
+    bp_years <- "Ninguno"
+    slope_val <- coef(fit_lm)["Year"]
+    ci_lm <- confint(fit_lm)["Year", ]
+    
+    apc  <- (exp(slope_val) - 1) * 100
+    ci_l <- (exp(ci_lm[1]) - 1) * 100
+    ci_u <- (exp(ci_lm[2]) - 1) * 100
+    segments <- "Periodo Completo (Lineal)"
+  }
+  
+
+  is_significant <- (ci_l > 0) | (ci_u < 0)
+  
+  # NCI characterization rules
+  trend_status <- case_when(
+    is_significant & apc > 0 ~ "RISING",
+    is_significant & apc < 0 ~ "FALLING",
+    !is_significant & apc >= -0.5 & apc <= 0.5 ~ "STABLE",
+    !is_significant & (apc < -0.5 | apc > 0.5) ~ "NON-SIGNIFICANT CHANGE"
+  )
+  
+  output <- data.frame(
+    Country = country_name,
+    Breakpoints_Found = num_breakpoints,
+    Years_of_Breakpoints = bp_years,
+    Segment = segments,
+    APC = round(apc, 2),
+    Lower_95_CI = round(ci_l, 2),
+    Upper_95_CI = round(ci_u, 2),
+    Trend_Characterization = trend_status
+  )
+  
+  return(output)
+}
+
+
+fem_classified_table <- fem_organized %>%
+  group_split(Country) %>%
+  map_dfr(~ run_classified_joinpoint_fem(.x, unique(.x$Country)))
+
+View(fem_classified_table)
+
+
+```
+
+
+```{r}
+
+build_plot_data_fem <- function(df_country) {
+  country_name <- unique(df_country$Country)
+  n_pts <- nrow(df_country)
+
+  if (n_pts >= 22) k_max <- 4
+  else if (n_pts >= 17) k_max <- 3
+  else if (n_pts >= 12) k_max <- 2
+  else if (n_pts >= 7) k_max <- 1
+  else k_max <- 0
+  
+
+  if (k_max == 0) {
+    df_country <- df_country[order(df_country$Year), ]
+    seg_df <- data.frame(
+      Country = country_name,
+      x = df_country$Year[-n_pts],
+      xend = df_country$Year[-1],
+      y = df_country$Rate[-n_pts],
+      yend = df_country$Rate[-1],
+      Significant = "No Evaluado (N<7)"
+    )
+    jp_df <- data.frame(Country = character(0), Year = numeric(0), Rate = numeric(0))
+    return(list(segments = seg_df, joinpoints = jp_df))
+  }
+  
+
+  fit_lm <- lm(log(Rate) ~ Year, data = df_country)
+  
+  fit_seg <- tryCatch({
+    selgmented(fit_lm, seg.Z = ~Year, Kmax = k_max, type = "bic")
+  }, error = function(e) fit_lm)
+  
+  is_seg <- inherits(fit_seg, "segmented")
+  num_bps <- if(is_seg) fit_seg$selection.psi$npsi else 0
+  
+  if (num_bps > 0) {
+    bps <- fit_seg$psi[, "Est."]
+    slopes <- slope(fit_seg)$Year
+    x_vals <- c(min(df_country$Year), bps, max(df_country$Year))
+    y_vals <- exp(predict(fit_seg, newdata = data.frame(Year = x_vals)))
+    
+    seg_df <- data.frame(
+      Country = country_name,
+      x = x_vals[1:(length(x_vals)-1)],
+      xend = x_vals[2:length(x_vals)],
+      y = y_vals[1:(length(y_vals)-1)],
+      yend = y_vals[2:length(y_vals)],
+      Significant = "No Significativo"
+    )
+    
+    for(i in 1:nrow(seg_df)) {
+      if (slopes[i, "CI(95%).l"] > 0 | slopes[i, "CI(95%).u"] < 0) {
+        seg_df$Significant[i] <- "Significativo"
+      }
+    }
+    
+    jp_df <- data.frame(Country = country_name, Year = bps, Rate = y_vals[2:(length(y_vals)-1)])
+    
+  } else {
+    x_vals <- c(min(df_country$Year), max(df_country$Year))
+    y_vals <- exp(predict(fit_lm, newdata = data.frame(Year = x_vals)))
+    
+    seg_df <- data.frame(
+      Country = country_name, x = x_vals[1], xend = x_vals[2],
+      y = y_vals[1], yend = y_vals[2], Significant = "No Significativo"
+    )
+    ci_lm <- confint(fit_lm)["Year", ]
+    if (ci_lm[1] > 0 | ci_lm[2] < 0) seg_df$Significant[1] <- "Significativo"
+    
+    jp_df <- data.frame(Country = character(0), Year = numeric(0), Rate = numeric(0))
+  }
+  
+  return(list(segments = seg_df, joinpoints = jp_df))
+}
+
+library(ggplot2)
+
+
+fem_all_countries <- sort(unique(fem_organized$Country))
+fem_organized$Country <- factor(fem_organized$Country, levels = fem_all_countries)
+
+
+fem_plot_data_list <- fem_organized %>%
+  group_split(Country) %>%
+  map(build_plot_data_fem)
+
+
+segments_fem <- map_dfr(fem_plot_data_list, "segments")
+joinpoints_fem <- map_dfr(fem_plot_data_list, "joinpoints")
+
+
+segments_fem$Country <- factor(segments_fem$Country, levels = fem_all_countries)
+joinpoints_fem$Country <- factor(joinpoints_fem$Country, levels = fem_all_countries)
+
+
+segments_fem$Significant <- factor(segments_fem$Significant, 
+                                   levels = c("Significativo", "No Significativo", "No Evaluado (N<7)"))
+
+
+ggplot() +
+
+  geom_line(data = fem_organized,
+            aes(x = Year, y = Rate, color = Country, group = Country),
+            alpha = 0.3, linewidth = 0.5) +
+  geom_point(data = fem_organized,
+             aes(x = Year, y = Rate, color = Country),
+             alpha = 0.3, size = 1) +
+  
+
+  geom_segment(data = segments_fem,
+               aes(x = x, xend = xend, y = y, yend = yend, 
+                   color = Country, linetype = Significant),
+               linewidth = 1.3) +
+  
+
+  geom_point(data = joinpoints_fem,
+             aes(x = Year, y = Rate, fill = Country),
+             shape = 21, size = 2.5, color = "black", stroke = 1) +
+  
+
+  scale_linetype_manual(values = c("Significativo" = "solid", 
+                                   "No Significativo" = "dashed", 
+                                   "No Evaluado (N<7)" = "dotted")) +
+  scale_color_discrete(drop = FALSE) + 
+  scale_fill_discrete(drop = FALSE) +
+  scale_x_continuous(breaks = seq(2005, 2024, by = 1)) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom",
+    legend.box = "vertical",
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Joinpoint Aanalysis: Tasa de Feminicidios",
+    subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Puntos: Joinpoints",
+    x = "Año",
+    y = "Razón (Por 100.000 Mujeres)",
+    color = "País",
+    linetype = "Significancia (APC)"
+  ) +
+  guides(
+    fill = "none", 
+    color = guide_legend(order = 1),
+    linetype = guide_legend(order = 2, keywidth = 3) 
+  )
+
+
+```
+
+
+After
+
+```{r}
+#Maternal Mortality Ratio
+
+mmr_filtered <- mmr_long %>%
+  filter(Year >= 2019)
+
+ggplot(mmr_filtered, aes(x = Year, y = MMR, color = Country.Name, group = Country.Name)) +
+  # 1. Add the lines and points
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  
+  # 2. Force every year to show on the X-axis
+  scale_x_continuous(breaks = seq(min(mmr_filtered$Year), max(mmr_filtered$Year), by = 1)) +
+  
+  # 3. Rotate X-axis text so the years don't overlap
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank() # Cleans up the background
+  ) +
+  
+  # 4. Labels
+  labs(
+    title = "Razón de Mortalidad Materna (2019-2023)",
+    x = "Año",
+    y = "Razón (Por 100.000 nacimientos vivos)",
+    color = "País"
+  )
+
+```
+```{r}
+#Adolescent Birth Rate
+
+abr_filtered <- abr_long %>%
+  filter(Year >= 2019)
+
+ggplot(abr_filtered, aes(x = Year, y = ABR, color = Country.Name, group = Country.Name)) +
+  # 1. Add the lines and points
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  
+  # 2. Force every year to show on the X-axis
+  scale_x_continuous(breaks = seq(min(abr_filtered$Year), max(abr_filtered$Year), by = 1)) +
+  
+  # 3. Rotate X-axis text so the years don't overlap
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank() # Cleans up the background
+  ) +
+  
+  # 4. Labels
+  labs(
+     title = "Tasa de Fertilidad en Adolescentes (2019-2024)",
+    x = "Año",
+    y = "Razón (Por cada 1000 mujeres entre 15 y 19 años de edad)",
+    color = "País"
+  )
+
+```
+
+
+```{r}
+
+fem_filtered <- fem_organized %>%
+  filter(Year >= 2019)
+
+ggplot(fem_filtered, aes(x = Year, y = Rate, color = Country, group = Country)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = seq(2019, 2024, by = 1)) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "bottom"
+  ) +
+  labs(
+    title = "Tasa de Feminicidios (por 100.000 Mujeres)",
+    x = "Year",
+    y = "Razon por 100.000 Mujeres",
+    color = "País"
+  )
+
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
