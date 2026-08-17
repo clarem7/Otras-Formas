@@ -27,20 +27,20 @@ library(purrr)
 
 All time
 
+
 ```{r}
-#Maternal Mortality ratio
+
 mmr <- read.csv(file.choose())
 
-#removing unnecessary columns
+# removing unnecessary columns
 mmr_clean <- mmr[-c(7, 8, 9, 10, 11), ]
 
-#reorganizing the data so we have one column for year and one column for MMR value
+# reorganizing the data so we have one column for year and one column for MMR value
 mmr_long <- mmr_clean %>%
   pivot_longer(
     cols = starts_with("X"), 
     names_to = "Year", 
     values_to = "MMR",
-    #
     values_transform = list(MMR = as.character)
   ) %>%
   # getting rid of X and YR to replace just with 2*** to mark year
@@ -50,49 +50,80 @@ mmr_long <- mmr_clean %>%
   # removing these missing values 
   filter(!is.na(MMR))
 
-#renaming countries in spanish
+# renaming countries in spanish
 mmr_long$Country.Name[mmr_long$Country.Name == "Dominican Republic"] <- "República Dominicana"
 mmr_long$Country.Name[mmr_long$Country.Name == "Mexico"] <- "México"
 mmr_long$Country.Name[mmr_long$Country.Name == "Brazil"] <- "Brasil"
 
-#autmtically creating a legend with color=, and splits data with group =
-ggplot(mmr_long, aes(x = Year, y = MMR, color = Country.Name, group = Country.Name)) +
-  # 1. Add the lines and points
+all_countries <- sort(unique(mmr_long$Country.Name))
+mmr_long$Country.Name <- factor(mmr_long$Country.Name, levels = all_countries)
+
+
+plot_combined <- ggplot(mmr_long, aes(x = Year, y = MMR, color = Country.Name, group = Country.Name)) +
   geom_line(linewidth = 1) +
   geom_point(size = 1.5) +
-  
-  # showing every year
   scale_x_continuous(breaks = seq(min(mmr_long$Year), max(mmr_long$Year), by = 1)) +
-  
-  # rotating angle of years so they don't overlap on x axis
-  #hjust and vjust make sure text is blow and to the left of coordinate
   theme_minimal() +
   theme(
     axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
     legend.position = "bottom",
-    panel.grid.minor = element_blank() # Cleans up the background
+    panel.grid.minor = element_blank()
   ) +
-  
-  # lavelling everything
   labs(
-    title = "Razón de Mortalidad Materna (2000-2023)",
+    title = "Razón de Mortalidad Materna (2000-2023) - Todos los Países",
     x = "Año",
     y = "Razón (Por 100.000 nacimientos vivos)",
     color = "País"
   )
 
+print(plot_combined)
+
+for (country in all_countries) {
+  
+
+  country_data <- mmr_long %>% filter(Country.Name == country)
+  
+
+  single_plot <- ggplot(country_data, aes(x = Year, y = MMR, color = Country.Name)) +
+    geom_line(linewidth = 1.2) +
+    geom_point(size = 2) +
+    
+
+    scale_color_discrete(drop = FALSE) +
+    
+    scale_x_continuous(breaks = seq(min(country_data$Year), max(country_data$Year), by = 1)) +
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+      panel.grid.minor = element_blank(),
+      legend.position = "none"
+    ) +
+    labs(
+      title = paste("Razón de Mortalidad Materna (2000-2023) -", country),
+      x = "Año",
+      y = "Razón (Por 100.000 nacimientos vivos)"
+    )
+  
+
+  print(single_plot)
+}
+
 ```
 
 
-```{r}
-#Adolescent Birth Rate
 
-#all programming here is functionally the same
+
+Adolescnt Birth Rate
+
+```{r}
+
 
 abr <- read.csv(file.choose())
 
+# Removing unnecessary columns
 abr_clean <- abr[-c(7, 8, 9, 10, 11), ]
 
+# Reorganizing the data from wide to long
 abr_long <- abr_clean %>%
   pivot_longer(
     cols = starts_with("X"), 
@@ -100,91 +131,210 @@ abr_long <- abr_clean %>%
     values_to = "ABR",
     values_transform = list(ABR = as.character)
   ) %>%
-
   mutate(Year = as.numeric(gsub("X([0-9]{4}).*", "\\1", Year))) %>%
-
   mutate(ABR = as.numeric(na_if(ABR, ".."))) %>%
- 
   filter(!is.na(ABR))
+
 
 abr_long$Country.Name[abr_long$Country.Name == "Dominican Republic"] <- "República Dominicana"
 abr_long$Country.Name[abr_long$Country.Name == "Mexico"] <- "México"
 abr_long$Country.Name[abr_long$Country.Name == "Brazil"] <- "Brasil"
 
-ggplot(abr_long, aes(x = Year, y = ABR, color = Country.Name, group = Country.Name)) +
 
+
+all_countries <- sort(unique(abr_long$Country.Name))
+abr_long$Country.Name <- factor(abr_long$Country.Name, levels = all_countries)
+
+
+plot_combined <- ggplot(abr_long, aes(x = Year, y = ABR, color = Country.Name, group = Country.Name)) +
   geom_line(linewidth = 1) +
   geom_point(size = 1.5) +
-  
-
   scale_x_continuous(breaks = seq(min(abr_long$Year), max(abr_long$Year), by = 1)) +
-  
-
   theme_minimal() +
   theme(
     axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
     legend.position = "bottom",
     panel.grid.minor = element_blank() 
   ) +
-  
-
   labs(
-    title = "Tasa de Natalidad Adolescente (2000-2024)",
+    title = "Tasa de Natalidad Adolescente (2000-2024) - Todos los Países",
     x = "Año",
-    y = "Razón (Por cada 1000 mujeres 
-    entre 15 y 19 años de edad)",
+    y = "Razón (Por 1000 mujeres)",
     color = "País"
   )
 
 
+plot_faceted <- ggplot(abr_long, aes(x = Year, y = ABR, color = Country.Name, group = Country.Name)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  
+  # Splits the plot into a grid by country with custom Y axes
+  facet_wrap(~ Country.Name, scales = "free_y") +
+  
+  # Spaced out by 3 years to prevent text overlapping in small boxes
+  scale_x_continuous(breaks = seq(min(abr_long$Year), max(abr_long$Year), by = 3)) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "none", # Hide legend since panels are labeled
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Tasa de Natalidad Adolescente (2000-2024) - Por País",
+    x = "Año",
+    y = "Razón (Por 1000 mujeres)"
+  )
+
+
+print(plot_combined)
+print(plot_faceted)
+
+
+for (country in all_countries) {
+  
+
+  country_data <- abr_long %>% filter(Country.Name == country)
+  
+
+  single_plot <- ggplot(country_data, aes(x = Year, y = ABR, color = Country.Name)) +
+    geom_line(linewidth = 1.2) +
+    geom_point(size = 2) +
+    
+    # Keeps color mapping consistent with the combined plot
+    scale_color_discrete(drop = FALSE) +
+    
+    scale_x_continuous(breaks = seq(min(country_data$Year), max(country_data$Year), by = 1)) +
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+      panel.grid.minor = element_blank(),
+      legend.position = "none" 
+    ) +
+    labs(
+      title = paste("Tasa de Natalidad Adolescente (2000-2024) -", country),
+      x = "Año",
+      y = "Razón (Por 1000 mujeres)"
+    )
+  
+
+  print(single_plot)
+}
 
 ```
 
 
+
+
+
+
 ```{r}
-#Femicides Rate
 
 fem <- read_excel(file.choose())
 
-#removing unnecessary columna
+# Removing unnecessary columns
 fem_clean <- fem[, -c(5, 6, 7)]
 
-#renaming
+# Renaming and organizing
 fem_organized <- fem_clean %>%
   rename(
     Country = Country__ESTANDAR,
     Year = Years__ESTANDAR,
     Rate = value
   ) %>%
- 
-  #converting year to numeric
+  # Converting year to numeric
   mutate(Year = as.numeric(Year)) %>%
-   # arranging by year (ascending) and then country
+  # Arranging by country and year (ascending)
   arrange(Country, Year)
 
-#renaming countries in spanish
+# Renaming countries in Spanish
 fem_organized$Country[fem_organized$Country == "Dominican Republic"] <- "República Dominicana"
 fem_organized$Country[fem_organized$Country == "Mexico"] <- "México"
 fem_organized$Country[fem_organized$Country == "Brazil"] <- "Brasil"
 
-#finally graphing
-ggplot(fem_organized, aes(x = Year, y = Rate, color = Country, group = Country)) +
+
+all_countries <- sort(unique(fem_organized$Country))
+fem_organized$Country <- factor(fem_organized$Country, levels = all_countries)
+
+plot_combined <- ggplot(fem_organized, aes(x = Year, y = Rate, color = Country, group = Country)) +
   geom_line(linewidth = 1) +
   geom_point(size = 2) +
-  scale_x_continuous(breaks = seq(2005, 2024, by = 1)) +
+  scale_x_continuous(breaks = seq(min(fem_organized$Year), max(fem_organized$Year), by = 1)) +
   theme_minimal() +
   theme(
     axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
     legend.position = "bottom"
   ) +
   labs(
-    title = "Tasa de Feminicidios",
+    title = "Tasa de Feminicidios - Todos los Países",
     x = "Año",
-    y = "Razon (por 100.000 Mujeres de 15 años o más)",
+    y = "Razón (Por 100.000 mujeres)",
     color = "País"
   )
 
+
+plot_faceted <- ggplot(fem_organized, aes(x = Year, y = Rate, color = Country, group = Country)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  
+  # Splits the plot into a grid by country with custom Y axes
+  facet_wrap(~ Country, scales = "free_y") +
+  
+  # Spaced out by 2 or 3 years to prevent text overlapping in small boxes
+  scale_x_continuous(breaks = seq(min(fem_organized$Year), max(fem_organized$Year), by = 2)) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    legend.position = "none", # Hide legend since panels are labeled
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Tasa de Feminicidios - Por País",
+    x = "Año",
+    y = "Razón (Por 100.000 mujeres)"
+  )
+
+# ---------------------------------------------------------
+# PRINT THE FIRST TWO PLOTS
+# ---------------------------------------------------------
+print(plot_combined)
+print(plot_faceted)
+
+
+for (country in all_countries) {
+  
+
+  country_data <- fem_organized %>% filter(Country == country)
+  
+
+  single_plot <- ggplot(country_data, aes(x = Year, y = Rate, color = Country)) +
+    geom_line(linewidth = 1.2) +
+    geom_point(size = 2) +
+    
+ 
+    scale_color_discrete(drop = FALSE) +
+    
+    scale_x_continuous(breaks = seq(min(country_data$Year), max(country_data$Year), by = 1)) +
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+      panel.grid.minor = element_blank(),
+      legend.position = "none" 
+    ) +
+    labs(
+      title = paste("Tasa de Feminicidios -", country),
+      x = "Año",
+      y = "Razón (Por 100.000 mujeres)"
+    )
+  
+  # 3. Print the individual graph to your viewer window
+  print(single_plot)
+}
+
 ```
+
+
+
+
 
 Jointpoint Analysis and Annual Percentage Change of MMR
 
@@ -286,11 +436,11 @@ all_countries <- sort(unique(mmr_long$Country.Name))
 #factor levels in order to make sure joinpoints, segments and countries have 
 #the same colour
 mmr_long$Country.Name <- factor(mmr_long$Country.Name, levels = all_countries)
-segments_df$Country.Name <- factor(segments_df$Country.Name, levels = all_countries)
-joinpoints_df$Country.Name <- factor(joinpoints_df$Country.Name, levels = all_countries)
+#segments_df$Country.Name <- factor(segments_df$Country.Name, levels = all_countries)
+#joinpoints_df$Country.Name <- factor(joinpoints_df$Country.Name, levels = all_countries)
 
 
-# 2. Function to extract segments and joinpoint coordinates for the graph
+
 build_plot_data <- function(df_country) {
   country_name <- unique(df_country$Country.Name)
   
@@ -382,7 +532,7 @@ plot_data_list <- mmr_long %>%
 segments_df <- map_dfr(plot_data_list, "segments")
 joinpoints_df <- map_dfr(plot_data_list, "joinpoints")
 
-#reording factor levels so "Significant" appears first in the legend
+
 segments_df$Significant <- factor(segments_df$Significant, 
                                   levels = c("Significativa", "No Significativa"))
 
@@ -407,7 +557,7 @@ ggplot() +
   geom_point(data = joinpoints_df,
              aes(x = Year, y = MMR, fill = Country.Name),
              shape = 21, size = 2.5, color = "black", stroke = 1) +
-  
+           scale_x_continuous(breaks = seq(2000, 2023, by = 1)) +
 
   scale_linetype_manual(values = c("Significativa" = "solid", "No Significativa" = "dashed")) +
 
@@ -438,6 +588,82 @@ ggplot() +
 
 
 ```
+
+```{r}
+all_countries <- sort(unique(mmr_long$Country.Name))
+mmr_long$Country.Name <- factor(mmr_long$Country.Name, levels = all_countries)
+segments_df$Country.Name <- factor(segments_df$Country.Name, levels = all_countries)
+joinpoints_df$Country.Name <- factor(joinpoints_df$Country.Name, levels = all_countries)
+
+
+segments_df$Significant <- factor(segments_df$Significant, 
+                                  levels = c("Significativa", "No Significativa"))
+
+
+
+for (country in all_countries) {
+  
+
+  country_raw       <- mmr_long %>% filter(Country.Name == country & Year <= 2023)
+  country_segments  <- segments_df %>% filter(Country.Name == country)
+  country_joints    <- joinpoints_df %>% filter(Country.Name == country)
+  
+
+  single_jp_plot <- ggplot() +
+    
+
+    geom_line(data = country_raw,
+              aes(x = Year, y = MMR, color = Country.Name, group = Country.Name),
+              alpha = 0.3, linewidth = 0.5) +
+    geom_point(data = country_raw,
+               aes(x = Year, y = MMR, color = Country.Name),
+               alpha = 0.3, size = 1) +
+    
+
+    geom_segment(data = country_segments,
+                 aes(x = x, xend = xend, y = y, yend = yend, 
+                     color = Country.Name, linetype = Significant),
+                 linewidth = 1.3) +
+    
+   
+    geom_point(data = country_joints,
+               aes(x = Year, y = MMR, fill = Country.Name),
+               shape = 21, size = 3, color = "black", stroke = 1.2) +
+    
+
+    scale_color_discrete(drop = FALSE) + 
+    scale_fill_discrete(drop = FALSE) +
+    
+   
+    scale_x_continuous(breaks = seq(2000, 2023, by = 1)) +
+    scale_linetype_manual(values = c("Significativa" = "solid", "No Significativa" = "dashed")) +
+    
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+      legend.position = "bottom",
+      legend.box = "vertical",
+      panel.grid.minor = element_blank()
+    ) +
+    labs(
+      title = paste("Análisis Joinpoint: RMM (2000-2023) -", country),
+      subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Círculos: Breakpoints",
+      x = "Año",
+      y = "Razón (Por 100.000 Nacimientos Vivos)",
+      linetype = "Significancia (APC)"
+    ) +
+    guides(
+      fill = "none", 
+      color = "none", # Hide the country legend because the title clearly names the country
+      linetype = guide_legend(order = 1, keywidth = 3)
+    )
+  
+  # Step C: Print the plot to the Studio Viewer window
+  print(single_jp_plot)
+}
+
+```
+
 
 
 Jointpoint Analysis and Annual Percentage Change of ABR
@@ -503,7 +729,7 @@ run_classified_joinpoint <- function(country_data, country_name) {
 
 abr_classified_table <- abr_long %>%
 
-  filter(Year >= 2000 & Year <= 2023) %>%
+  filter(Year >= 2000 & Year <= 2024) %>%
   group_split(Country.Name) %>%
   map_dfr(~ run_classified_joinpoint(.x, unique(.x$Country.Name)))
 
@@ -521,8 +747,8 @@ abr_all_countries <- sort(unique(abr_long$Country.Name))
 
 
 abr_long$Country.Name <- factor(abr_long$Country.Name, levels = abr_all_countries)
-segments_abr$Country.Name <- factor(segments_abr$Country.Name, levels = abr_all_countries)
-joinpoints_abr$Country.Name <- factor(joinpoints_abr$Country.Name, levels = abr_all_countries)
+#segments_abr$Country.Name <- factor(segments_abr$Country.Name, levels = abr_all_countries)
+#joinpoints_abr$Country.Name <- factor(joinpoints_abr$Country.Name, levels = abr_all_countries)
 
 
 
@@ -602,13 +828,15 @@ build_plot_data <- function(df_country) {
 
 
 abr_plot_data_list <- abr_long %>%
-  filter(Year >= 2000 & Year <= 2023) %>%
+  filter(Year >= 2000 & Year <= 2024) %>%
   group_split(Country.Name) %>%
   map(build_plot_data)
 
 
 segments_abr <- map_dfr(abr_plot_data_list, "segments")
 joinpoints_abr <- map_dfr(abr_plot_data_list, "joinpoints")
+
+
 
 
 segments_abr$Significant <- factor(segments_abr$Significant, 
@@ -619,10 +847,10 @@ segments_abr$Significant <- factor(segments_abr$Significant,
 
 ggplot() +
   
-  geom_line(data = abr_long %>% filter(Year <= 2023),
+  geom_line(data = abr_long %>% filter(Year <= 2024),
             aes(x = Year, y = ABR, color = Country.Name, group = Country.Name),
             alpha = 0.3, linewidth = 0.5) +
-  geom_point(data = abr_long %>% filter(Year <= 2023),
+  geom_point(data = abr_long %>% filter(Year <= 2024),
              aes(x = Year, y = ABR, color = Country.Name),
              alpha = 0.3, size = 1) +
   
@@ -641,7 +869,7 @@ ggplot() +
 
   scale_color_discrete(drop = FALSE) + 
   scale_fill_discrete(drop = FALSE) +
-  scale_x_continuous(breaks = seq(2000, 2023, by = 2)) +
+  scale_x_continuous(breaks = seq(2000, 2024, by = 1)) +
   theme_minimal() +
   theme(
     axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
@@ -650,7 +878,7 @@ ggplot() +
     panel.grid.minor = element_blank()
   ) +
   labs(
-    title = "Joinpoint Analysis: TNA (2000-2023)",
+    title = "Joinpoint Analysis: TNA (2000-2024)",
     subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Puntos: Joinpoints",
     x = "Año",
     y = "Razon (Por 1000 Mujeres)",
@@ -665,6 +893,77 @@ ggplot() +
 
 
 
+```
+
+```{r}
+
+abr_all_countries <- sort(unique(abr_long$Country.Name))
+
+abr_long$Country.Name <- factor(abr_long$Country.Name, levels = abr_all_countries)
+segments_abr$Country.Name <- factor(segments_abr$Country.Name, levels = abr_all_countries)
+joinpoints_abr$Country.Name <- factor(joinpoints_abr$Country.Name, levels = abr_all_countries)
+
+
+segments_abr$Significant <- factor(segments_abr$Significant, 
+                                   levels = c("Significativa", "No Significativa"))
+
+
+
+my_plots <- list()
+
+
+for (country in abr_all_countries) {
+  
+  country_raw      <- abr_long %>% filter(Country.Name == country & Year <= 2024)
+  country_segments <- segments_abr %>% filter(Country.Name == country)
+  country_joints   <- joinpoints_abr %>% filter(Country.Name == country)
+  
+  single_jp_plot <- ggplot() +
+    geom_line(data = country_raw,
+              aes(x = Year, y = ABR, color = Country.Name, group = Country.Name),
+              alpha = 0.3, linewidth = 0.5) +
+    geom_point(data = country_raw,
+               aes(x = Year, y = ABR, color = Country.Name),
+               alpha = 0.3, size = 1) +
+    
+    geom_segment(data = country_segments,
+                 aes(x = x, xend = xend, y = y, yend = yend, 
+                     color = Country.Name, linetype = Significant),
+                 linewidth = 1.3) +
+    
+    geom_point(data = country_joints,
+               aes(x = Year, y = ABR, fill = Country.Name),
+               shape = 21, size = 3, color = "black", stroke = 1.2) +
+    
+    scale_color_discrete(drop = FALSE) + 
+    scale_fill_discrete(drop = FALSE) +
+    scale_x_continuous(breaks = seq(2000, 2024, by = 1)) +
+    scale_linetype_manual(values = c("Significativa" = "solid", "No Significativa" = "dashed")) +
+    
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+      legend.position = "bottom",
+      legend.box = "vertical",
+      panel.grid.minor = element_blank()
+    ) +
+    labs(
+      title = paste("Joinpoint Analysis: TNA (2000-2024) -", country),
+      subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Círculos: Breakpoints",
+      x = "Año",
+      y = "Razon (Por 1000 Mujeres)",
+      linetype = "Significancia (APC)"
+    ) +
+    guides(fill = "none", color = "none", linetype = guide_legend(order = 1, keywidth = 3))
+  
+
+
+  my_plots[[country]] <- single_jp_plot
+}
+
+print(my_plots[[6]])
+
+#type print(my_plots) into console
 ```
 
 
@@ -920,7 +1219,7 @@ ggplot() +
     panel.grid.minor = element_blank()
   ) +
   labs(
-    title = "Joinpoint Aanalysis: Tasa de Feminicidios",
+    title = "Joinpoint Analysis: Tasa de Feminicidios",
     subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Puntos: Joinpoints",
     x = "Año",
     y = "Razón (Por 100.000 Mujeres)",
@@ -935,6 +1234,92 @@ ggplot() +
 
 
 ```
+
+```{r}
+
+
+fem_all_countries <- sort(unique(fem_organized$Country))
+
+fem_organized$Country <- factor(fem_organized$Country, levels = fem_all_countries)
+segments_fem$Country <- factor(segments_fem$Country, levels = fem_all_countries)
+joinpoints_fem$Country <- factor(joinpoints_fem$Country, levels = fem_all_countries)
+
+
+segments_fem$Significant <- factor(segments_fem$Significant, 
+                                   levels = c("Significativo", "No Significativo", "No Evaluado (N<7)"))
+
+
+femicide_plots <- list()
+
+for (country in fem_all_countries) {
+  
+
+  country_raw      <- fem_organized %>% filter(Country == country)
+  country_segments <- segments_fem %>% filter(Country == country)
+  country_joints   <- joinpoints_fem %>% filter(Country == country)
+  
+
+  p <- ggplot() +
+
+    geom_line(data = country_raw,
+              aes(x = Year, y = Rate, color = Country, group = Country),
+              alpha = 0.3, linewidth = 0.5) +
+    geom_point(data = country_raw,
+               aes(x = Year, y = Rate, color = Country),
+               alpha = 0.3, size = 1) +
+    
+
+    geom_segment(data = country_segments,
+                 aes(x = x, xend = xend, y = y, yend = yend, 
+                     color = Country, linetype = Significant),
+                 linewidth = 1.3) +
+    
+
+    geom_point(data = country_joints,
+               aes(x = Year, y = Rate, fill = Country),
+               shape = 21, size = 3, color = "black", stroke = 1.2) +
+    
+
+    scale_color_discrete(drop = FALSE) + 
+    scale_fill_discrete(drop = FALSE) +
+    
+
+    scale_linetype_manual(values = c("Significativo" = "solid", 
+                                     "No Significativo" = "dashed", 
+                                     "No Evaluado (N<7)" = "dotted")) +
+    scale_x_continuous(breaks = seq(2005, 2024, by = 1)) +
+    
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+      legend.position = "bottom",
+      legend.box = "vertical",
+      panel.grid.minor = element_blank()
+    ) +
+    labs(
+      title = paste("Joinpoint Analysis: Feminicidios -", country),
+      subtitle = "Línea Continua: Significativa | Línea Discontinua: No Significativa | Puntos: Joinpoints",
+      x = "Año",
+      y = "Razón (Por 100.000 Mujeres)",
+      linetype = "Significancia (APC)"
+    ) +
+    guides(
+      fill = "none", 
+      color = "none", 
+      linetype = guide_legend(order = 1, keywidth = 3)
+    )
+  
+
+  femicide_plots[[country]] <- p
+}
+
+print(femicide_plots[[6]])
+
+```
+
+
+
+
 
 
 After
